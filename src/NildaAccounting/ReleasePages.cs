@@ -22,7 +22,7 @@ void ShowFinancial(string page,DockPanel panel,StackPanel top){
 var from=new DatePicker{SelectedDate=new DateTime(DateTime.Today.Year-(DateTime.Today.Month<4?1:0),4,1)};var to=new DatePicker{SelectedDate=DateTime.Today};var dates=new StackPanel{Orientation=Orientation.Horizontal};dates.Children.Add(from);dates.Children.Add(to);top.Children.Add(dates);var grid=new DataGrid{IsReadOnly=true,CanUserAddRows=false};panel.Children.Add(grid);
 void Load(){var a=from.SelectedDate??throw new ArgumentException("Start date");var b=to.SelectedDate??throw new ArgumentException("End date");if(a>b)throw new ArgumentException("Invalid dates");
 var p=new (string,object)[]{("@f",a.ToString("yyyy-MM-dd")),("@t",b.ToString("yyyy-MM-dd"))};
-if(page=="Trading Account"){grid.ItemsSource=store.Trading(a,b).DefaultView;}
+if(page=="Trading Account"){grid.ItemsSource=TraditionalFinalAccount(page,store.Trading(a,b)).DefaultView;}
 else if(page=="Cash Flow"){grid.ItemsSource=store.Query("SELECT e.id AS Voucher,e.date AS Date,COALESCE(t.category,'Unclassified') AS Classification,SUM(e.dr-e.cr)/100.0 AS NetCash FROM entries e JOIN accounts a ON e.account=a.id LEFT JOIN flow_tags t ON e.id=t.voucher_id WHERE a.name IN ('Cash','Bank') AND e.date BETWEEN @f AND @t GROUP BY e.id,e.date,t.category ORDER BY e.date",p).DefaultView;}
 else{grid.ItemsSource=store.WorkingCapital(a,b).DefaultView;}}
 top.Children.Add(ActionButton("Refresh period",Load));
