@@ -1,0 +1,1 @@
+Dark macOS-inspired WPF chrome, search and grouped sidebar, animated buttons and page transitions, regular report names Journal and General Ledger using traditional layouts, recent-activity dashboard. No database schema or GST logic changes. Windows build and visual runtime checks required.
