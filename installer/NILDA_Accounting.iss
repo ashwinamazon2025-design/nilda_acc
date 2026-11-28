@@ -1,4 +1,7 @@
 [Setup]
+#if FileExists("..\branding\nilda.ico")
+SetupIconFile=..\branding\nilda.ico
+#endif
 AppId=NILDAAccounting
 AppName=NILDA Accounting
 AppVersion=0.2

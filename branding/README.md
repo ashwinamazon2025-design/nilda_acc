@@ -1,0 +1,2 @@
+# NILDA branding
+Upload your Windows icon here as `nilda.ico`. Recommended ICO with 16, 32, 48, 64 and 256 pixel sizes. Optional `logo.png` for invoices and reports. Commit to the feature/desktop-accounting-foundation branch. The next Windows build automatically embeds nilda.ico in the executable and installer when present, and copies the image assets to the application folder. Do not upload confidential company information.
