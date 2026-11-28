@@ -1,0 +1,33 @@
+using Microsoft.Data.Sqlite;
+using System.Data;
+using System.IO;
+using System.Globalization;
+namespace NildaAccounting;
+public record Account(long Id,string Name,string Category);
+public sealed class AccountingStore {
+readonly string cs;
+public AccountingStore(){
+var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NILDA","Accounting");Directory.CreateDirectory(dir);
+cs=new SqliteConnectionStringBuilder{DataSource=Path.Combine(dir,"nilda.db")}.ToString();
+using var db=Open();using var c=db.CreateCommand();
+c.CommandText="""
+CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,category TEXT NOT NULL CHECK(category IN ('Asset','Liability','Equity','Income','Expense')));
+CREATE TABLE IF NOT EXISTS vouchers(id INTEGER PRIMARY KEY,date TEXT NOT NULL,type TEXT NOT NULL,narration TEXT NOT NULL,debit INTEGER NOT NULL REFERENCES accounts(id),credit INTEGER NOT NULL REFERENCES accounts(id),paise INTEGER NOT NULL CHECK(paise>0),CHECK(debit<>credit));
+INSERT OR IGNORE INTO accounts(name,category) VALUES ('Cash','Asset'),('Bank','Asset'),('Receivables','Asset'),('Payables','Liability'),('Capital','Equity'),('Sales','Income'),('Purchases','Expense'),('Office expenses','Expense');
+CREATE VIEW IF NOT EXISTS entries AS SELECT id,date,type,narration,debit AS account,paise AS dr,0 AS cr FROM vouchers UNION ALL SELECT id,date,type,narration,credit,0,paise FROM vouchers;
+""";c.ExecuteNonQuery();}
+SqliteConnection Open(){var db=new SqliteConnection(cs);db.Open();using var c=db.CreateCommand();c.CommandText="PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";c.ExecuteNonQuery();return db;}
+public DataTable Query(string sql,params (string,object)[] args){using var db=Open();using var c=db.CreateCommand();c.CommandText=sql;foreach(var (k,v) in args)c.Parameters.AddWithValue(k,v);using var r=c.ExecuteReader();var t=new DataTable();t.Load(r);return t;}
+void Execute(string sql,params (string,object)[] args){using var db=Open();using var c=db.CreateCommand();c.CommandText=sql;foreach(var (k,v) in args)c.Parameters.AddWithValue(k,v);c.ExecuteNonQuery();}
+public void Add(string name,string category){if(string.IsNullOrWhiteSpace(name))throw new ArgumentException("Enter account name.");Execute("INSERT INTO accounts(name,category) VALUES($n,$c)",("$n",name.Trim()),("$c",category));}
+public List<Account> Accounts()=>Query("SELECT id,name,category FROM accounts ORDER BY name").Rows.Cast<DataRow>().Select(r=>new Account(Convert.ToInt64(r[0]),(string)r[1],(string)r[2])).ToList();
+public void Post(DateTime date,string type,string narration,long debit,long credit,decimal amount){if(debit==credit||amount<=0||amount!=decimal.Round(amount,2)||amount>1000000000000m)throw new ArgumentException("Choose different accounts and a positive amount with two decimal places.");Execute("INSERT INTO vouchers(date,type,narration,debit,credit,paise) VALUES($d,$t,$n,$a,$b,$p)",("$d",date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)),("$t",type),("$n",narration),("$a",debit),("$b",credit),("$p",checked((long)(amount*100))));}
+public DataTable Report(string name,long account=0)=>name switch {
+"Chart of Accounts"=>Query("SELECT name AS Account,category AS Category FROM accounts ORDER BY name"),
+"Trial Balance"=>Query("SELECT name AS Account,category AS Category,MAX(COALESCE(SUM(dr-cr),0),0)/100.0 AS Debit,MAX(-COALESCE(SUM(dr-cr),0),0)/100.0 AS Credit FROM accounts LEFT JOIN entries ON account=accounts.id GROUP BY accounts.id"),
+"Profit & Loss"=>Query("SELECT name AS Account,category AS Category,CASE WHEN category='Income' THEN COALESCE(SUM(cr-dr),0) ELSE COALESCE(SUM(dr-cr),0) END/100.0 AS Amount FROM accounts LEFT JOIN entries ON account=accounts.id WHERE category IN ('Income','Expense') GROUP BY accounts.id"),
+"Balance Sheet"=>Query("SELECT name AS Account,category AS Category,CASE WHEN category='Asset' THEN COALESCE(SUM(dr-cr),0) ELSE COALESCE(SUM(cr-dr),0) END/100.0 AS Amount FROM accounts LEFT JOIN entries ON account=accounts.id WHERE category IN ('Asset','Liability','Equity') GROUP BY accounts.id UNION ALL SELECT 'Current earnings','Equity',COALESCE(SUM(cr-dr),0)/100.0 FROM entries JOIN accounts ON account=accounts.id WHERE category IN ('Income','Expense')"),
+"Vouchers"=>Query("SELECT v.id AS Voucher,date AS Date,type AS Type,a.name AS Debit,b.name AS Credit,paise/100.0 AS Amount,narration AS Narration FROM vouchers v JOIN accounts a ON debit=a.id JOIN accounts b ON credit=b.id ORDER BY date DESC,v.id DESC"),
+_=>Query("SELECT date AS Date,entries.id AS Voucher,type AS Type,name AS Account,dr/100.0 AS Debit,cr/100.0 AS Credit,narration AS Narration FROM entries JOIN accounts ON account=accounts.id WHERE ($mode='Day Book' OR ($mode='Cash Book' AND name='Cash') OR ($mode='Bank Book' AND name='Bank') OR ($mode='General Ledger' AND account=$a)) ORDER BY date,entries.id",("$mode",name),("$a",account))};
+public void Backup(string path){using var db=Open();using var target=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path}.ToString());target.Open();db.BackupDatabase(target);}
+}

@@ -1,0 +1,7 @@
+bin/
+obj/
+publish/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/

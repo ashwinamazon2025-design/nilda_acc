@@ -1,0 +1,23 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Data;
+using System.IO;
+using System.Globalization;
+using Microsoft.Win32;
+namespace NildaAccounting;
+public partial class MainWindow:Window {
+readonly AccountingStore store=new();
+readonly string[] types={"Journal","Contra","Receipt","Payment","Sales","Purchase","Debit Note","Credit Note"};
+public MainWindow(){InitializeComponent();foreach(var page in new[]{"Dashboard","Chart of Accounts","New Voucher","Vouchers","Day Book","Cash Book","Bank Book","General Ledger","Trial Balance","Profit & Loss","Balance Sheet","GST Centre"}){var b=new Button{Content=page};b.Click+=(_,_)=>Show(page);Nav.Children.Add(b);}Show("Dashboard");}
+void Safe(Action action){try{action();}catch(Exception ex){MessageBox.Show(ex.Message,"NILDA Accounting");}}
+Button ActionButton(string label,Action action){var b=new Button{Content=label};b.Click+=(_,_)=>Safe(action);return b;}
+void Show(string page){Heading.Text=page;Status.Text="Local database · INR";var panel=new DockPanel();Body.Content=panel;var top=new StackPanel{Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
+if(page=="Dashboard"){top.Children.Add(new TextBlock{Text="Your bookkeeping workspace",FontSize=22});top.Children.Add(new TextBlock{Text="Create accounts, post balanced vouchers and inspect reports.",Margin=new Thickness(0,12,0,12)});foreach(var p in new[]{"New Voucher","Chart of Accounts","Trial Balance"})top.Children.Add(ActionButton(p,()=>Show(p)));return;}
+if(page=="GST Centre"){top.Children.Add(new TextBlock{Text="GST returns and IMS are not implemented. Python reconciliation prototype is separate."});return;}
+if(page=="New Voucher"){var date=new DatePicker{SelectedDate=DateTime.Today};var type=new ComboBox{ItemsSource=types,SelectedIndex=0};var accounts=store.Accounts();var debit=new ComboBox{ItemsSource=accounts,DisplayMemberPath="Name",SelectedIndex=0};var credit=new ComboBox{ItemsSource=accounts,DisplayMemberPath="Name",SelectedIndex=1};var amount=new TextBox();var note=new TextBox();foreach(var (label,control) in new (string,UIElement)[]{("Date",date),("Voucher type",type),("Debit account",debit),("Credit account",credit),("Amount (INR)",amount),("Narration",note)}){top.Children.Add(new TextBlock{Text=label,Margin=new Thickness(4,8,0,0)});top.Children.Add(control);}top.Children.Add(ActionButton("Post balanced voucher",()=>{if(!decimal.TryParse(amount.Text,NumberStyles.Number,CultureInfo.GetCultureInfo("en-IN"),out var value))throw new ArgumentException("Invalid amount");store.Post(date.SelectedDate??throw new ArgumentException("Choose date"),(string)type.SelectedItem,note.Text,((Account)debit.SelectedItem).Id,((Account)credit.SelectedItem).Id,value);amount.Clear();note.Clear();Status.Text="Voucher posted."; }));return;}
+var grid=new DataGrid{IsReadOnly=true,AutoGenerateColumns=true,CanUserAddRows=false,GridLinesVisibility=DataGridGridLinesVisibility.Horizontal,Background=System.Windows.Media.Brushes.White};
+void Load(long id=0){grid.ItemsSource=store.Report(page,id).DefaultView;}
+if(page=="Chart of Accounts"){var name=new TextBox();var cat=new ComboBox{ItemsSource=new[]{"Asset","Liability","Equity","Income","Expense"},SelectedIndex=0};top.Children.Add(new TextBlock{Text="New account name"});top.Children.Add(name);top.Children.Add(cat);top.Children.Add(ActionButton("Add account",()=>{store.Add(name.Text,(string)cat.SelectedItem);name.Clear();Load();}));}
+if(page=="General Ledger"){var select=new ComboBox{ItemsSource=store.Accounts(),DisplayMemberPath="Name",SelectedIndex=0};top.Children.Add(select);select.SelectionChanged+=(_,_)=>{if(select.SelectedItem is Account a)Load(a.Id);};if(select.SelectedItem is Account a)Load(a.Id);}else Load();
+top.Children.Add(ActionButton("Export CSV",()=>{if(grid.ItemsSource is not DataView v)return;var dlg=new SaveFileDialog{Filter="CSV|*.csv",FileName="NILDA-report.csv"};if(dlg.ShowDialog()!=true)return;string Esc(object o)=>"\""+Convert.ToString(o,CultureInfo.InvariantCulture)?.Replace("\"","\"\"")+"\"";File.WriteAllLines(dlg.FileName,new[]{string.Join(",",v.Table.Columns.Cast<DataColumn>().Select(c=>Esc(c.ColumnName)))}.Concat(v.Cast<DataRowView>().Select(r=>string.Join(",",v.Table.Columns.Cast<DataColumn>().Select(c=>Esc(r[c.ColumnName]))))));}));panel.Children.Add(grid);}
+void Backup(object sender,RoutedEventArgs e)=>Safe(()=>{var dlg=new SaveFileDialog{Filter="SQLite database|*.db",FileName="NILDA-backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".db"};if(dlg.ShowDialog()==true){store.Backup(dlg.FileName);Status.Text="Backup saved.";}});}
