@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS flow_tags(voucher_id BIGINT PRIMARY KEY,category VARC
 CREATE TABLE IF NOT EXISTS account_profiles(account BIGINT PRIMARY KEY,role_name VARCHAR(32) NOT NULL,FOREIGN KEY(account) REFERENCES accounts(id));
 CREATE TABLE IF NOT EXISTS bank_clearance(voucher_id BIGINT NOT NULL,account BIGINT NOT NULL,cleared_date DATE NOT NULL,PRIMARY KEY(voucher_id,account),FOREIGN KEY(account) REFERENCES accounts(id));
 CREATE TABLE IF NOT EXISTS reversal_links(original_id BIGINT PRIMARY KEY,reversal_id BIGINT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS gst_reviews(header_id BIGINT PRIMARY KEY,decision VARCHAR(20) NOT NULL,notes VARCHAR(500) NOT NULL,FOREIGN KEY(header_id) REFERENCES gst_documents(header_id));
 CREATE OR REPLACE VIEW entries AS SELECT id,date,type,narration,debit AS account,paise AS dr,0 AS cr FROM vouchers UNION ALL SELECT id,date,type,narration,credit,0,paise FROM vouchers UNION ALL SELECT -h.id,h.date,h.type,h.narration,l.account,l.dr,l.cr FROM journal_headers h JOIN journal_lines l ON h.id=l.header_id;
 """;c.ExecuteNonQuery();}
 MySqlConnection Open(){var db=new MySqlConnection(cs);db.Open();using var c=db.CreateCommand();c.CommandText="SET SESSION innodb_lock_wait_timeout=5;";c.ExecuteNonQuery();return db;}
