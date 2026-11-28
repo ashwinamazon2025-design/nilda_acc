@@ -1,0 +1,1 @@
+Adds Excel export of visible report grids, monthly/Indian financial-year performance, financial ratios based on classified accounts, break-even scenario calculator and search across modules, vouchers, accounts and contacts. Search opens the relevant register, not a selected record. Chart is six-month income/expenses, not product profitability. No final statutory validation.
