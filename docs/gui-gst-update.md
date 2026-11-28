@@ -1,0 +1,1 @@
+Animated startup, rounded button styling, page transitions, periodic database status and draft Excel portal preparation workbook. Workbook intentionally contains no fabricated tax amounts. Full invoice classification, automated return totals, reconciliation and statutory validation remain pending.

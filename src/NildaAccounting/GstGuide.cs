@@ -1,0 +1,17 @@
+using ClosedXML.Excel;
+using Microsoft.Win32;
+namespace NildaAccounting;
+public partial class MainWindow {
+void ExportGstGuide(){
+var dialog=new SaveFileDialog{Filter="Excel workbook|*.xlsx",FileName="NILDA-GST-preparation.xlsx"};if(dialog.ShowDialog()!=true)return;
+using var book=new XLWorkbook();
+var intro=book.AddWorksheet("Read me");intro.Cell(1,1).Value="NILDA | GST manual filing preparation";intro.Cell(2,1).Value="Draft worksheet only. Not a statutory return. Verify current portal fields, eligibility, tax period and amounts with your accountant.";intro.Cell(3,1).Value="Amounts are intentionally blank: the current ledger does not capture the required invoice-level GST classifications.";intro.Column(1).Width=110;intro.Range("A1:A3").Style.Alignment.WrapText=true;intro.Row(2).Height=34;intro.Row(3).Height=34;
+void Sheet(string name,string[][] rows){var sh=book.AddWorksheet(name);string[] heads={"Portal section (verify)","Information to enter","Taxable value","IGST","CGST","SGST","Cess","Review notes"};for(int j=0;j<heads.Length;j++)sh.Cell(1,j+1).Value=heads[j];for(int i=0;i<rows.Length;i++){sh.Cell(i+2,1).Value=rows[i][0];sh.Cell(i+2,2).Value=rows[i][1];sh.Cell(i+2,8).Value=rows[i][2];}var h=sh.Range(1,1,1,8);h.Style.Fill.BackgroundColor=XLColor.FromHtml("#101C32");h.Style.Font.FontColor=XLColor.White;h.Style.Font.Bold=true;sh.Columns(1,2).Width=38;sh.Columns(3,7).Width=16;sh.Column(8).Width=55;sh.RangeUsed()!.Style.Alignment.WrapText=true;sh.Rows(2,rows.Length+1).Height=32;sh.Range(2,3,rows.Length+1,7).Style.NumberFormat.Format="#,##0.00";sh.SheetView.FreezeRows(1);}
+Sheet("GSTR-1",new[]{new[]{"B2B","Registered recipient invoices","Review GSTIN, invoice number, date, POS and rate"},new[]{"B2C","Unregistered recipient supplies","Classify according to current portal rules"},new[]{"Exports","Export invoice details","Verify LUT/payment of tax and shipping details"},new[]{"Credit debit notes","Notes and amendments","Review original invoice and reporting period"},new[]{"HSN summary","HSN-wise outward supplies","Verify applicable HSN requirements"}});
+Sheet("GSTR-3B",new[]{new[]{"3.1(a)","Taxable outward supplies","Exclude zero-rated, nil-rated and exempt categories"},new[]{"3.1(b)","Zero-rated outward supplies","Verify eligibility"},new[]{"3.1(c)","Nil-rated and exempt outward supplies","Review classification"},new[]{"3.1(d)","Inward supplies liable to reverse charge","Verify RCM liability"},new[]{"3.1(e)","Non-GST outward supplies","Review classification"},new[]{"4","Eligible ITC and reversals","Reconcile with GSTR-2B and eligibility"}});
+Sheet("GSTR-9",new[]{new[]{"Annual outward supplies","Reconcile annual taxable and non-taxable supplies","Review filed GSTR-1 and 3B"},new[]{"Annual ITC","Reconcile ITC and reversals","Review applicable annual return requirements"}});
+Sheet("CMP-08",new[]{new[]{"Composition liability","Outward supplies and applicable composition tax","Only if eligible for composition scheme"},new[]{"Reverse charge","Inward supplies attracting RCM","Verify applicable liability"}});
+Sheet("IMS review",new[]{new[]{"Supplier invoices","Review accept, reject or pending decisions","Perform actions manually on portal; no submission from NILDA"}});
+book.SaveAs(dialog.FileName);Status.Text="GST preparation workbook exported (manual draft).";
+}
+}
