@@ -1,3 +1,4 @@
-# NILDA Accounting
-Windows offline accounting foundation. Requires .NET 8 SDK to build. Run dotnet run --project src/NildaAccounting.
-Supports account creation, balanced two-line vouchers, ledger and financial reports, CSV and database backup. Not production-ready: GST filing, IMS, inventory, multi-company, period closing and statutory validation are not implemented. No real financial data should be committed. Python reconciliation is a standalone prototype. Java is deferred.
+# NILDA Accounting — MySQL development preview
+Install MySQL Community Server 8.4 locally, bind to 127.0.0.1, run database/setup.sql after replacing the password. Set NILDA_MYSQL to a MySqlConnector connection string (Server=127.0.0.1;Port=3306;Database=nilda_accounting;User ID=nilda_app;Password=YOUR_PASSWORD). Alternatively save it in %LOCALAPPDATA%/NILDA/Accounting/mysql.connection and restrict file permissions to your Windows user. Never commit credentials. Set NILDA_MYSQLDUMP to the full path to mysqldump.exe for backups.
+Build with dotnet run --project src/NildaAccounting on Windows with .NET 8 SDK.
+This preview includes local MySQL, basic two-line vouchers, dashboard metrics, reports and CSV export. NCERT trial balance particulars and ledger folio columns are initial formatting only. Existing SQLite data is not migrated. Automatic MySQL installer, compound vouchers, GST calculation and statutory returns, IMS, inventory, cash/funds flow, full NCERT books, Java integration and restore remain pending. Do not use for live accounting until validated.
