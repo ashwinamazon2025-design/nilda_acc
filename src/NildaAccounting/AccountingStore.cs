@@ -5,7 +5,7 @@ using System.IO;
 using System.Globalization;
 namespace NildaAccounting;
 public record Account(long Id,string Name,string Category);
-public sealed class AccountingStore {
+public sealed partial class AccountingStore {
 readonly string cs;
 public AccountingStore(){
 var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NILDA","Accounting");Directory.CreateDirectory(dir);
@@ -16,7 +16,9 @@ c.CommandText="""
 CREATE TABLE IF NOT EXISTS accounts(id BIGINT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(200) UNIQUE NOT NULL,category VARCHAR(20) NOT NULL CHECK(category IN ('Asset','Liability','Equity','Income','Expense')));
 CREATE TABLE IF NOT EXISTS vouchers(id BIGINT AUTO_INCREMENT PRIMARY KEY,date VARCHAR(10) NOT NULL,type VARCHAR(30) NOT NULL,narration TEXT NOT NULL,debit BIGINT NOT NULL,credit BIGINT NOT NULL,paise BIGINT NOT NULL CHECK(paise>0),CHECK(debit<>credit),FOREIGN KEY(debit) REFERENCES accounts(id),FOREIGN KEY(credit) REFERENCES accounts(id));
 INSERT IGNORE INTO accounts(name,category) VALUES ('Cash','Asset'),('Bank','Asset'),('Receivables','Asset'),('Payables','Liability'),('Capital','Equity'),('Sales','Income'),('Purchases','Expense'),('Office expenses','Expense');
-CREATE OR REPLACE VIEW entries AS SELECT id,date,type,narration,debit AS account,paise AS dr,0 AS cr FROM vouchers UNION ALL SELECT id,date,type,narration,credit,0,paise FROM vouchers;
+CREATE TABLE IF NOT EXISTS journal_headers(id BIGINT AUTO_INCREMENT PRIMARY KEY,date VARCHAR(10) NOT NULL,type VARCHAR(30) NOT NULL,narration TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS journal_lines(id BIGINT AUTO_INCREMENT PRIMARY KEY,header_id BIGINT NOT NULL,account BIGINT NOT NULL,dr BIGINT NOT NULL,cr BIGINT NOT NULL,FOREIGN KEY(header_id) REFERENCES journal_headers(id),FOREIGN KEY(account) REFERENCES accounts(id),CHECK((dr>0 AND cr=0) OR (cr>0 AND dr=0)));
+CREATE OR REPLACE VIEW entries AS SELECT id,date,type,narration,debit AS account,paise AS dr,0 AS cr FROM vouchers UNION ALL SELECT id,date,type,narration,credit,0,paise FROM vouchers UNION ALL SELECT -h.id,h.date,h.type,h.narration,l.account,l.dr,l.cr FROM journal_headers h JOIN journal_lines l ON h.id=l.header_id;
 """;c.ExecuteNonQuery();}
 MySqlConnection Open(){var db=new MySqlConnection(cs);db.Open();using var c=db.CreateCommand();c.CommandText="SET SESSION innodb_lock_wait_timeout=5;";c.ExecuteNonQuery();return db;}
 public DataTable Query(string sql,params (string,object)[] args){using var db=Open();using var c=db.CreateCommand();c.CommandText=sql;foreach(var (k,v) in args)c.Parameters.AddWithValue(k,v);using var r=c.ExecuteReader();var t=new DataTable();t.Load(r);return t;}
@@ -29,7 +31,7 @@ public DataTable Report(string name,long account=0)=>name switch {
 "Trial Balance"=>Query("SELECT name AS Particulars,accounts.id AS LF,category AS Category,GREATEST(COALESCE(SUM(dr-cr),0),0)/100.0 AS Debit,GREATEST(-COALESCE(SUM(dr-cr),0),0)/100.0 AS Credit FROM accounts LEFT JOIN entries ON account=accounts.id GROUP BY accounts.id,name,category"),
 "Profit & Loss"=>Query("SELECT name AS Account,category AS Category,CASE WHEN category='Income' THEN COALESCE(SUM(cr-dr),0) ELSE COALESCE(SUM(dr-cr),0) END/100.0 AS Amount FROM accounts LEFT JOIN entries ON account=accounts.id WHERE category IN ('Income','Expense') GROUP BY accounts.id"),
 "Balance Sheet"=>Query("SELECT name AS Account,category AS Category,CASE WHEN category='Asset' THEN COALESCE(SUM(dr-cr),0) ELSE COALESCE(SUM(cr-dr),0) END/100.0 AS Amount FROM accounts LEFT JOIN entries ON account=accounts.id WHERE category IN ('Asset','Liability','Equity') GROUP BY accounts.id UNION ALL SELECT 'Current earnings','Equity',COALESCE(SUM(cr-dr),0)/100.0 FROM entries JOIN accounts ON account=accounts.id WHERE category IN ('Income','Expense')"),
-"Vouchers"=>Query("SELECT v.id AS Voucher,date AS Date,type AS Type,a.name AS Debit,b.name AS Credit,paise/100.0 AS Amount,narration AS Narration FROM vouchers v JOIN accounts a ON debit=a.id JOIN accounts b ON credit=b.id ORDER BY date DESC,v.id DESC"),
+"Vouchers"=>Query("SELECT id AS Voucher,date AS Date,type AS Type,SUM(dr)/100.0 AS Amount,narration AS Narration FROM entries GROUP BY id,date,type,narration ORDER BY date DESC,id DESC"),
 _=>Query("SELECT date AS Date,entries.id AS Voucher,type AS Type,name AS Account,dr/100.0 AS Debit,cr/100.0 AS Credit,narration AS Narration FROM entries JOIN accounts ON account=accounts.id WHERE (@mode='Day Book' OR (@mode='Cash Book' AND name='Cash') OR (@mode='Bank Book' AND name='Bank') OR (@mode='General Ledger' AND account=@a)) ORDER BY date,entries.id",("@mode",name),("@a",account))};
 public void Backup(string path){var b=new MySqlConnectionStringBuilder(cs);var exe=Environment.GetEnvironmentVariable("NILDA_MYSQLDUMP")??"mysqldump.exe";var p=new ProcessStartInfo(exe){UseShellExecute=false,RedirectStandardError=true,CreateNoWindow=true};foreach(var a in new[]{"--host="+b.Server,"--port="+b.Port,"--user="+b.UserID,"--single-transaction","--no-tablespaces","--result-file="+path,b.Database})p.ArgumentList.Add(a);p.Environment["MYSQL_PWD"]=b.Password;using var process=Process.Start(p)??throw new InvalidOperationException("Cannot start mysqldump");var error=process.StandardError.ReadToEnd();process.WaitForExit();if(process.ExitCode!=0)throw new InvalidOperationException(error);}
 }

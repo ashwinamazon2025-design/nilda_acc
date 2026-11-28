@@ -1,0 +1,3 @@
+# Release gates
+Implemented: MySQL connection, two-line and compound postings, basic financial reports, NCERT journal and two-sided ledger preview, domestic GST calculator.
+Not complete: NCERT balance c/d and b/d, period filters and closing, trading account, inventory, cash/funds flow classification, GST invoice posting and RCM/advance/SEZ/export/composition, official GSTR schemas, GSTR-2A/2B import and ITC, live IMS, automatic MySQL installation, restore, Java integration, Windows and MySQL integration tests. No statutory compliance claim.
